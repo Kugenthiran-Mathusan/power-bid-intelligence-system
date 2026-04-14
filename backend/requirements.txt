@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+pymongo
+motor
+python-dotenv
+httpx
+requests
+beautifulsoup4
+lxml
+sentence-transformers
+scikit-learn
+numpy
+pandas
+apscheduler
