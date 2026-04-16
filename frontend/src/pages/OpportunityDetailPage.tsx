@@ -1,228 +1,286 @@
-import type { ReactNode } from "react";
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { getOpportunityById, updateOpportunityStatus } from "../api/opportunities";
-import Badge from "../components/Badge";
-import FeedbackMessage from "../components/FeedbackMessage";
-import Loading from "../components/Loading";
-import MainLayout from "../layouts/MainLayout";
-import type { OpportunityItem } from "../types/opportunity";
-import { formatDateTime, formatScore } from "../utils/format";
+import type { ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { getOpportunityById, updateOpportunityStatus } from '../api/opportunities';
+import Badge from '../components/Badge';
+import Btn from '../components/Btn';
+import FeedbackMessage from '../components/FeedbackMessage';
+import Loading from '../components/Loading';
+import MainLayout from '../layouts/MainLayout';
+import type { OpportunityItem } from '../types/opportunity';
+import { formatDate, formatDateTime } from '../utils/format';
+import type { BadgeVariant } from '../components/Badge';
 
-const getMatchVariant = (label: string) => {
-  if (label === "High Match") return "success";
-  if (label === "Medium Match") return "warning";
-  return "neutral";
-};
+function matchVariant(label: string): BadgeVariant {
+  const l = label?.toLowerCase();
+  if (l?.includes('high'))   return 'success';
+  if (l?.includes('medium')) return 'warning';
+  return 'neutral';
+}
+function urgencyVariant(u: string): BadgeVariant {
+  const l = u?.toLowerCase();
+  if (l === 'urgent' || l === 'critical') return 'danger';
+  if (l === 'upcoming' || l === 'high')   return 'warning';
+  if (l === 'safe' || l === 'medium')     return 'info';
+  return 'neutral';
+}
+function statusVariant(s: string): BadgeVariant {
+  const l = s?.toLowerCase();
+  if (l === 'shortlisted') return 'success';
+  if (l === 'ignored')     return 'danger';
+  if (l === 'reviewed')    return 'neutral';
+  return 'info';
+}
 
-const getUrgencyVariant = (urgency: string) => {
-  if (urgency === "urgent") return "danger";
-  if (urgency === "upcoming") return "warning";
-  if (urgency === "expired") return "danger";
-  return "info";
-};
+function pct(v?: number | null) {
+  if (v == null) return '—';
+  return `${Math.round(Math.min(Math.max(v, 0), 1) * 100)}%`;
+}
 
-const getStatusVariant = (status: string) => {
-  if (status === "Shortlisted") return "success";
-  if (status === "Ignored") return "danger";
-  if (status === "Reviewed") return "info";
-  return "neutral";
-};
+function scoreBarColor(v: number): string {
+  if (v >= 0.75) return '#22c55e';
+  if (v >= 0.5)  return '#3b82f6';
+  if (v >= 0.3)  return '#f59e0b';
+  return '#ef4444';
+}
 
 export default function OpportunityDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const [item, setItem] = useState<OpportunityItem | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState<"success" | "error" | "info">("info");
+  const [item,        setItem]        = useState<OpportunityItem | null>(null);
+  const [loading,     setLoading]     = useState(true);
+  const [message,     setMessage]     = useState('');
+  const [messageType, setMessageType] = useState<'success' | 'error' | 'info'>('info');
 
   const loadOpportunity = useCallback(async () => {
     if (!id) return;
-
     try {
       setLoading(true);
       const response = await getOpportunityById(id);
       setItem(response.data || null);
-    } catch (error) {
-      console.error("Failed to load opportunity:", error);
+    } catch {
       setItem(null);
-      setMessage("Failed to load opportunity details.");
-      setMessageType("error");
+      setMessage('Failed to load opportunity details.');
+      setMessageType('error');
     } finally {
       setLoading(false);
     }
   }, [id]);
 
-  useEffect(() => {
-    loadOpportunity();
-  }, [loadOpportunity]);
+  useEffect(() => { loadOpportunity(); }, [loadOpportunity]);
 
   const handleStatusChange = async (status: string) => {
     if (!id) return;
-
     try {
       await updateOpportunityStatus(id, status);
-      setMessage("Status updated successfully.");
-      setMessageType("success");
+      setMessage('Status updated successfully.');
+      setMessageType('success');
       loadOpportunity();
-    } catch (error) {
-      console.error("Failed to update status:", error);
-      setMessage("Failed to update status.");
-      setMessageType("error");
+    } catch {
+      setMessage('Failed to update status.');
+      setMessageType('error');
     }
   };
 
-  if (loading) {
-    return (
-      <MainLayout>
-        <Loading />
-      </MainLayout>
-    );
-  }
+  if (loading) return <MainLayout><Loading rows={5} /></MainLayout>;
+  if (!item)   return <MainLayout><p style={{ color: 'var(--text-secondary)' }}>Opportunity not found.</p></MainLayout>;
 
-  if (!item) {
-    return (
-      <MainLayout>
-        <p>Opportunity not found.</p>
-      </MainLayout>
-    );
-  }
+  const card: React.CSSProperties = {
+    background: '#101828',
+    border: '1px solid rgba(255,255,255,0.08)',
+    borderRadius: 12,
+    padding: '18px 20px',
+  };
 
   return (
     <MainLayout>
-      <button onClick={() => navigate(-1)} style={{ marginBottom: "16px" }}>
-        Back
-      </button>
+      {/* Back + breadcrumb */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+        <Btn variant="ghost" size="sm" onClick={() => navigate(-1)}>← Back</Btn>
+        <span style={{ fontSize: 12, color: '#3d4f6e' }}>
+          Opportunities → <span style={{ color: '#7d8fb3' }}>{item.title}</span>
+        </span>
+      </div>
 
       {message && <FeedbackMessage message={message} type={messageType} />}
 
-      <div
-        style={{
-          background: "#1e1e1e",
-          border: "1px solid #333",
-          borderRadius: "18px",
-          padding: "24px",
-        }}
-      >
-        <h2 style={{ marginTop: 0 }}>{item.title}</h2>
-
-        <p style={{ color: "#bbb", marginBottom: "12px" }}>{item.agency || "Unknown Agency"}</p>
-
-        <div
-          style={{
-            display: "flex",
-            gap: "8px",
-            flexWrap: "wrap",
-            marginBottom: "20px",
-          }}
-        >
-          <Badge label={item.match_label} variant={getMatchVariant(item.match_label)} />
-          <Badge label={item.urgency} variant={getUrgencyVariant(item.urgency)} />
-          <Badge label={item.status} variant={getStatusVariant(item.status)} />
-          <Badge label={`Final ${formatScore(item.final_score)}`} variant="info" />
+      {/* Title row */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: '#eef2ff', margin: '0 0 6px', lineHeight: 1.3 }}>
+            {item.title}
+          </h1>
+          <p style={{ margin: 0, fontSize: 13, color: '#7d8fb3' }}>{item.agency || 'Unknown Agency'}</p>
         </div>
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "14px",
-            marginBottom: "20px",
-          }}
-        >
-          <InfoBlock label="Source" value={item.source} />
-          <InfoBlock label="Budget" value={item.budget || "Not available"} />
-          <InfoBlock label="Country" value={item.country || "Not available"} />
-          <InfoBlock label="Submission Deadline" value={formatDateTime(item.submission_deadline)} />
-          <InfoBlock label="Keyword Score" value={formatScore(item.keyword_score)} />
-          <InfoBlock label="Semantic Score" value={formatScore(item.semantic_score)} />
-          <InfoBlock label="Bonus Score" value={formatScore(item.bonus_score)} />
-          <InfoBlock label="Published Date" value={formatDateTime(item.published_date)} />
-        </div>
-
-        <div style={{ marginTop: "18px", marginBottom: "24px" }}>
-          <label style={{ display: "block", marginBottom: "8px" }}>Update Status</label>
-          <select
-            value={item.status}
-            onChange={(event) => handleStatusChange(event.target.value)}
-            style={{ minWidth: "220px" }}
-          >
-            <option value="New">New</option>
-            <option value="Reviewed">Reviewed</option>
-            <option value="Shortlisted">Shortlisted</option>
-            <option value="Ignored">Ignored</option>
-          </select>
-        </div>
-
-        <Section title="Summary">
-          <p style={{ color: "#ddd" }}>{item.summary || "No summary available."}</p>
-        </Section>
-
-        <Section title="Description">
-          <p style={{ color: "#ddd", whiteSpace: "pre-wrap" }}>
-            {item.description || "No description available."}
-          </p>
-        </Section>
-
-        <Section title="Eligibility Requirements">
-          <p style={{ color: "#ddd" }}>{item.eligibility_requirements || "Not available"}</p>
-        </Section>
-
-        <Section title="Matched Keywords">
-          {item.matched_keywords?.length ? (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {item.matched_keywords.map((keyword) => (
-                <Badge key={keyword} label={keyword} variant="neutral" />
-              ))}
-            </div>
-          ) : (
-            <p style={{ color: "#aaa" }}>No matched keywords.</p>
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+          <Btn variant="success" onClick={() => handleStatusChange('Shortlisted')}>★ Shortlist</Btn>
+          {item.notice_url && (
+            <Btn variant="primary" onClick={() => window.open(item.notice_url, '_blank', 'noreferrer')}>
+              Open Notice ↗
+            </Btn>
           )}
-        </Section>
-
-        <Section title="Why This Matched">
-          <p style={{ color: "#ddd" }}>{item.why_matched || "No explanation available."}</p>
-        </Section>
-
-        {item.notice_url && (
-          <div style={{ marginTop: "20px" }}>
-            <a
-              href={item.notice_url}
-              target="_blank"
-              rel="noreferrer"
-              style={{ color: "#7db7ff" }}
-            >
-              Open original source notice
-            </a>
-          </div>
-        )}
+        </div>
       </div>
+
+      {/* Badges */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 24 }}>
+        <Badge label={item.match_label} variant={matchVariant(item.match_label)} />
+        <Badge label={item.urgency}     variant={urgencyVariant(item.urgency)} />
+        <Badge label={item.status}      variant={statusVariant(item.status)} />
+      </div>
+
+      {/* Info grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 24 }}>
+        <InfoBlock label="Deadline"    value={formatDate(item.submission_deadline)} accent={item.urgency?.toLowerCase() === 'urgent' ? '#ef4444' : undefined} />
+        <InfoBlock label="Budget"      value={item.budget || '—'} />
+        <InfoBlock label="Country"     value={item.country || '—'} />
+        <InfoBlock label="Eligibility" value={item.eligibility_requirements || '—'} />
+      </div>
+
+      {/* Score + Why Matched */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
+        {/* Score Breakdown */}
+        <div style={card}>
+          <p style={{ margin: '0 0 16px', fontWeight: 600, fontSize: 14, color: '#eef2ff' }}>Score Breakdown</p>
+          {[
+            { label: 'Keyword',  val: item.keyword_score },
+            { label: 'Semantic', val: item.semantic_score },
+            { label: 'Bonus',    val: item.bonus_score },
+          ].map(({ label, val }) => (
+            <div key={label} style={{ marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 12 }}>
+                <span style={{ color: '#7d8fb3' }}>{label}</span>
+                <span style={{ color: scoreBarColor(val), fontWeight: 600 }}>{pct(val)}</span>
+              </div>
+              <div style={{ height: 6, background: 'rgba(255,255,255,0.07)', borderRadius: 999, overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: pct(val),
+                    height: '100%',
+                    background: scoreBarColor(val),
+                    borderRadius: 999,
+                    transition: 'width 0.5s ease',
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 12, marginTop: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, color: '#7d8fb3' }}>Final Score</span>
+            <span style={{ fontSize: 24, fontWeight: 700, color: scoreBarColor(item.final_score) }}>
+              {pct(item.final_score)}
+            </span>
+          </div>
+        </div>
+
+        {/* Why Matched */}
+        <div style={card}>
+          <p style={{ margin: '0 0 12px', fontWeight: 600, fontSize: 14, color: '#eef2ff' }}>Why This Matched</p>
+          <p style={{ margin: 0, fontSize: 13, color: '#7d8fb3', lineHeight: 1.7 }}>
+            {item.why_matched || 'No explanation available.'}
+          </p>
+        </div>
+      </div>
+
+      {/* Matched Keywords */}
+      {(item.matched_keywords?.length ?? 0) > 0 && (
+        <Section title="Matched Keywords">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {item.matched_keywords.map(kw => (
+              <span key={kw} style={{
+                padding: '3px 10px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 500,
+                background: 'rgba(59,130,246,0.12)',
+                color: '#93c5fd',
+                border: '1px solid rgba(59,130,246,0.25)',
+              }}>
+                {kw}
+              </span>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {/* Summary */}
+      {item.summary && (
+        <Section title="Summary">
+          <p style={{ margin: 0, fontSize: 14, color: '#94a3b8', lineHeight: 1.7 }}>{item.summary}</p>
+        </Section>
+      )}
+
+      {/* Description */}
+      {item.description && (
+        <Section title="Description">
+          <p style={{ margin: 0, fontSize: 13, color: '#64748b', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{item.description}</p>
+        </Section>
+      )}
+
+      {/* Review Decision */}
+      <div style={{
+        ...card,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        flexWrap: 'wrap',
+        marginTop: 24,
+      }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#7d8fb3' }}>Review Decision:</span>
+        <select
+          value={item.status}
+          onChange={e => handleStatusChange(e.target.value)}
+          style={{
+            background: 'var(--bg-secondary)',
+            color: 'var(--text-secondary)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 6,
+            padding: '7px 12px',
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          <option value="New">New</option>
+          <option value="Reviewed">Reviewed</option>
+          <option value="Shortlisted">Shortlisted</option>
+          <option value="Ignored">Ignored</option>
+        </select>
+        <Btn variant="success" onClick={() => handleStatusChange('Shortlisted')}>★ Shortlist</Btn>
+        <Btn variant="primary" onClick={() => handleStatusChange('Reviewed')}>✓ Mark Reviewed</Btn>
+        <Btn variant="danger"  onClick={() => handleStatusChange('Ignored')}>✕ Ignore</Btn>
+      </div>
+
+      {/* Published */}
+      {item.published_date && (
+        <p style={{ marginTop: 12, fontSize: 11, color: '#3d4f6e' }}>
+          Published: {formatDateTime(item.published_date)}
+        </p>
+      )}
     </MainLayout>
   );
 }
 
-function InfoBlock({ label, value }: { label: string; value: string }) {
+function InfoBlock({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
-    <div
-      style={{
-        background: "#171717",
-        border: "1px solid #2f2f2f",
-        borderRadius: "14px",
-        padding: "14px",
-      }}
-    >
-      <p style={{ margin: "0 0 6px 0", color: "#9a9a9a", fontSize: "13px" }}>{label}</p>
-      <p style={{ margin: 0, color: "#f2f2f2" }}>{value}</p>
+    <div style={{
+      background: '#101828',
+      border: '1px solid rgba(255,255,255,0.07)',
+      borderRadius: 10,
+      padding: '14px 16px',
+    }}>
+      <p style={{ margin: '0 0 5px', fontSize: 11, color: '#3d4f6e', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+        {label}
+      </p>
+      <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: accent || '#eef2ff' }}>{value}</p>
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div style={{ marginBottom: "22px" }}>
-      <h3>{title}</h3>
+    <div style={{ marginBottom: 20 }}>
+      <p style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 600, color: '#eef2ff' }}>{title}</p>
       {children}
     </div>
   );

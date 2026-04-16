@@ -1,40 +1,50 @@
-import type { CSSProperties } from "react";
+type FeedbackType = 'success' | 'error' | 'info';
 
-type FeedbackType = "success" | "error" | "info";
-
-type FeedbackMessageProps = {
+interface FeedbackMessageProps {
   message: string;
   type?: FeedbackType;
-};
+}
 
-const stylesByType: Record<FeedbackType, CSSProperties> = {
+const config: Record<FeedbackType, { bg: string; border: string; color: string; icon: string }> = {
   success: {
-    background: "#16351f",
-    color: "#7ee787",
-    border: "1px solid #2f6f3e",
+    bg: 'var(--accent-green-bg)',
+    border: 'rgba(34,197,94,0.3)',
+    color: 'var(--accent-green)',
+    icon: '✓',
   },
   error: {
-    background: "#3a1d1d",
-    color: "#ff9b9b",
-    border: "1px solid #7a3434",
+    bg: 'var(--accent-red-bg)',
+    border: 'rgba(239,68,68,0.3)',
+    color: 'var(--accent-red)',
+    icon: '✕',
   },
   info: {
-    background: "#16283a",
-    color: "#8cc8ff",
-    border: "1px solid #345b7a",
+    bg: 'var(--accent-blue-bg)',
+    border: 'rgba(59,130,246,0.3)',
+    color: 'var(--accent-blue)',
+    icon: 'ℹ',
   },
 };
 
-export default function FeedbackMessage({ message, type = "info" }: FeedbackMessageProps) {
+export default function FeedbackMessage({ message, type = 'info' }: FeedbackMessageProps) {
+  const c = config[type];
   return (
     <div
       style={{
-        marginBottom: "16px",
-        padding: "12px 14px",
-        borderRadius: "12px",
-        ...stylesByType[type],
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        marginBottom: 16,
+        padding: '10px 16px',
+        borderRadius: 'var(--radius-md)',
+        background: c.bg,
+        border: `1px solid ${c.border}`,
+        fontSize: '13px',
+        color: c.color,
+        fontWeight: 500,
       }}
     >
+      <span style={{ fontWeight: 700, fontSize: '15px', lineHeight: 1 }}>{c.icon}</span>
       {message}
     </div>
   );

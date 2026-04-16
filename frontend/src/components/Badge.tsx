@@ -1,64 +1,59 @@
-type BadgeVariant = "default" | "success" | "warning" | "danger" | "info" | "neutral";
+export type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'default';
 
-type BadgeProps = {
+interface BadgeProps {
   label: string;
   variant?: BadgeVariant;
+  size?: 'sm' | 'md';
+}
+
+const variantStyles: Record<BadgeVariant, React.CSSProperties> = {
+  success: {
+    background: 'var(--accent-green-bg)',
+    color: 'var(--accent-green)',
+    border: '1px solid rgba(34,197,94,0.3)',
+  },
+  warning: {
+    background: 'var(--accent-amber-bg)',
+    color: 'var(--accent-amber)',
+    border: '1px solid rgba(245,158,11,0.3)',
+  },
+  danger: {
+    background: 'var(--accent-red-bg)',
+    color: 'var(--accent-red)',
+    border: '1px solid rgba(239,68,68,0.3)',
+  },
+  info: {
+    background: 'var(--accent-blue-bg)',
+    color: 'var(--accent-blue)',
+    border: '1px solid rgba(59,130,246,0.3)',
+  },
+  neutral: {
+    background: 'rgba(143,163,192,0.08)',
+    color: 'var(--text-secondary)',
+    border: '1px solid var(--border)',
+  },
+  default: {
+    background: 'rgba(143,163,192,0.08)',
+    color: 'var(--text-primary)',
+    border: '1px solid var(--border-light)',
+  },
 };
 
-const getBadgeStyles = (variant: BadgeVariant) => {
-  switch (variant) {
-    case "success":
-      return {
-        background: "#16351f",
-        color: "#7ee787",
-        border: "1px solid #2f6f3e",
-      };
-    case "warning":
-      return {
-        background: "#3a2d12",
-        color: "#f2cc60",
-        border: "1px solid #6e5620",
-      };
-    case "danger":
-      return {
-        background: "#3a1d1d",
-        color: "#ff9b9b",
-        border: "1px solid #7a3434",
-      };
-    case "info":
-      return {
-        background: "#16283a",
-        color: "#8cc8ff",
-        border: "1px solid #345b7a",
-      };
-    case "neutral":
-      return {
-        background: "#2a2a2a",
-        color: "#d0d0d0",
-        border: "1px solid #444",
-      };
-    default:
-      return {
-        background: "#262626",
-        color: "#ffffff",
-        border: "1px solid #444",
-      };
-  }
-};
-
-export default function Badge({ label, variant = "default" }: BadgeProps) {
-  const styles = getBadgeStyles(variant);
-
+export default function Badge({ label, variant = 'default', size = 'md' }: BadgeProps) {
   return (
     <span
       style={{
-        display: "inline-block",
-        padding: "6px 10px",
-        borderRadius: "999px",
-        fontSize: "12px",
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: size === 'sm' ? '2px 8px' : '3px 10px',
+        borderRadius: 'var(--radius-pill)',
+        fontSize: size === 'sm' ? '11px' : '12px',
         fontWeight: 600,
-        lineHeight: 1,
-        ...styles,
+        lineHeight: 1.5,
+        letterSpacing: '0.02em',
+        whiteSpace: 'nowrap',
+        fontFamily: 'var(--font-body)',
+        ...variantStyles[variant],
       }}
     >
       {label}

@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
-import { getSettings, runPipeline, updateSettings } from "../api/settings";
-import Loading from "../components/Loading";
-import MainLayout from "../layouts/MainLayout";
+import { useEffect, useState } from 'react';
+import { getSettings, runPipeline, updateSettings } from '../api/settings';
+import Btn from '../components/Btn';
+import FeedbackMessage from '../components/FeedbackMessage';
+import Loading from '../components/Loading';
+import MainLayout from '../layouts/MainLayout';
 
 type SettingsForm = {
   company_name: string;
@@ -14,75 +16,86 @@ type SettingsForm = {
   scan_frequency_hours: string;
 };
 
+const fieldLabel: Record<keyof SettingsForm, string> = {
+  company_name:         'Company Name',
+  focus_keywords_text:  'Focus Keywords (comma-separated)',
+  match_threshold:      'Match Threshold (0–1)',
+  keyword_weight:       'Keyword Weight',
+  semantic_weight:      'Semantic Weight',
+  bonus_weight:         'Bonus Weight',
+  active_sources_text:  'Active Sources (comma-separated)',
+  scan_frequency_hours: 'Scan Frequency (hours)',
+};
+
+function FormRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <label style={{ fontSize: 12, fontWeight: 600, color: '#7d8fb3', letterSpacing: '0.05em' }}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
 export default function SettingsPage() {
-  const [form, setForm] = useState<SettingsForm | null>(null);
+  const [form,    setForm]    = useState<SettingsForm | null>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving,  setSaving]  = useState(false);
   const [running, setRunning] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState('');
+  const [msgType, setMsgType] = useState<'success' | 'error' | 'info'>('info');
 
   const loadSettings = async () => {
     try {
       setLoading(true);
       const response = await getSettings();
       const data = response.data;
-
       setForm({
-        company_name: data.company_name || "",
-        focus_keywords_text: (data.focus_keywords || []).join(", "),
-        match_threshold: String(data.match_threshold ?? ""),
-        keyword_weight: String(data.keyword_weight ?? ""),
-        semantic_weight: String(data.semantic_weight ?? ""),
-        bonus_weight: String(data.bonus_weight ?? ""),
-        active_sources_text: (data.active_sources || []).join(", "),
-        scan_frequency_hours: String(data.scan_frequency_hours ?? ""),
+        company_name:         data.company_name || '',
+        focus_keywords_text:  (data.focus_keywords || []).join(', '),
+        match_threshold:      String(data.match_threshold ?? ''),
+        keyword_weight:       String(data.keyword_weight ?? ''),
+        semantic_weight:      String(data.semantic_weight ?? ''),
+        bonus_weight:         String(data.bonus_weight ?? ''),
+        active_sources_text:  (data.active_sources || []).join(', '),
+        scan_frequency_hours: String(data.scan_frequency_hours ?? ''),
       });
-    } catch (error) {
-      console.error("Failed to load settings:", error);
-      setMessage("Failed to load settings.");
+    } catch {
+      setMessage('Failed to load settings.');
+      setMsgType('error');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadSettings();
-  }, []);
+  useEffect(() => { loadSettings(); }, []);
 
   const handleChange = (name: keyof SettingsForm, value: string) => {
-    setForm((prev) => (prev ? { ...prev, [name]: value } : prev));
+    setForm(prev => (prev ? { ...prev, [name]: value } : prev));
   };
 
   const handleSave = async () => {
     if (!form) return;
-
     try {
       setSaving(true);
-      setMessage("");
-
-      const payload = {
-        company_name: form.company_name,
-        focus_keywords: form.focus_keywords_text
-          .split(",")
-          .map((value) => value.trim())
-          .filter(Boolean),
-        match_threshold: Number(form.match_threshold),
-        keyword_weight: Number(form.keyword_weight),
-        semantic_weight: Number(form.semantic_weight),
-        bonus_weight: Number(form.bonus_weight),
-        active_sources: form.active_sources_text
-          .split(",")
-          .map((value) => value.trim())
-          .filter(Boolean),
+      setMessage('');
+      await updateSettings({
+        company_name:         form.company_name,
+        focus_keywords:       form.focus_keywords_text.split(',').map(v => v.trim()).filter(Boolean),
+        match_threshold:      Number(form.match_threshold),
+        keyword_weight:       Number(form.keyword_weight),
+        semantic_weight:      Number(form.semantic_weight),
+        bonus_weight:         Number(form.bonus_weight),
+        active_sources:       form.active_sources_text.split(',').map(v => v.trim()).filter(Boolean),
         scan_frequency_hours: Number(form.scan_frequency_hours),
-      };
-
-      await updateSettings(payload);
-      setMessage("Settings saved successfully.");
+      });
+      setMessage('Settings saved successfully.');
+      setMsgType('success');
       loadSettings();
-    } catch (error) {
-      console.error("Failed to save settings:", error);
-      setMessage("Failed to save settings.");
+    } catch {
+      setMessage('Failed to save settings.');
+      setMsgType('error');
     } finally {
       setSaving(false);
     }
@@ -91,110 +104,113 @@ export default function SettingsPage() {
   const handleRunPipeline = async () => {
     try {
       setRunning(true);
-      setMessage("");
-      await runPipeline("energy", 10);
-      setMessage("Pipeline started and completed successfully.");
-    } catch (error) {
-      console.error("Failed to run pipeline:", error);
-      setMessage("Failed to run pipeline.");
+      setMessage('');
+      await runPipeline('energy', 10);
+      setMessage('Pipeline completed successfully.');
+      setMsgType('success');
+    } catch {
+      setMessage('Failed to run pipeline.');
+      setMsgType('error');
     } finally {
       setRunning(false);
     }
   };
 
   if (loading || !form) {
-    return (
-      <MainLayout>
-        <Loading />
-      </MainLayout>
-    );
+    return <MainLayout><Loading /></MainLayout>;
   }
 
   return (
     <MainLayout>
-      <h2>Settings</h2>
+      {/* Header */}
+      <div style={{ marginBottom: 28 }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: '#eef2ff', margin: 0 }}>Settings</h1>
+        <p style={{ margin: '4px 0 0', fontSize: 14, color: '#7d8fb3' }}>
+          Configure company profile, scoring weights, and scan schedule
+        </p>
+      </div>
 
-      {message && (
-        <div
-          style={{
-            marginBottom: "16px",
-            padding: "12px",
-            borderRadius: "10px",
-            background: "#1e1e1e",
-            border: "1px solid #333",
-          }}
-        >
-          {message}
-        </div>
-      )}
+      {message && <FeedbackMessage message={message} type={msgType} />}
 
       <div
         style={{
-          background: "#1e1e1e",
-          border: "1px solid #333",
-          borderRadius: "16px",
-          padding: "20px",
-          display: "grid",
-          gap: "14px",
+          background: '#101828',
+          border: '1px solid rgba(255,255,255,0.08)',
+          borderRadius: 14,
+          padding: '24px 26px',
+          display: 'grid',
+          gap: 18,
+          maxWidth: 680,
         }}
       >
-        <input
-          value={form.company_name}
-          onChange={(event) => handleChange("company_name", event.target.value)}
-          placeholder="Company Name"
-        />
+        <FormRow label={fieldLabel.company_name}>
+          <input
+            value={form.company_name}
+            onChange={e => handleChange('company_name', e.target.value)}
+            placeholder="e.g. DFM Power Ltd."
+          />
+        </FormRow>
 
-        <textarea
-          value={form.focus_keywords_text}
-          onChange={(event) => handleChange("focus_keywords_text", event.target.value)}
-          placeholder="Focus keywords comma separated"
-          rows={4}
-        />
+        <FormRow label={fieldLabel.focus_keywords_text}>
+          <textarea
+            value={form.focus_keywords_text}
+            onChange={e => handleChange('focus_keywords_text', e.target.value)}
+            placeholder="energy, defense, UAV, power systems…"
+            rows={3}
+            style={{ resize: 'vertical' }}
+          />
+        </FormRow>
 
-        <input
-          value={form.match_threshold}
-          onChange={(event) => handleChange("match_threshold", event.target.value)}
-          placeholder="Match Threshold"
-        />
+        <FormRow label={fieldLabel.match_threshold}>
+          <input
+            value={form.match_threshold}
+            onChange={e => handleChange('match_threshold', e.target.value)}
+            placeholder="0.5"
+          />
+        </FormRow>
 
-        <input
-          value={form.keyword_weight}
-          onChange={(event) => handleChange("keyword_weight", event.target.value)}
-          placeholder="Keyword Weight"
-        />
+        {/* Weights row */}
+        <div>
+          <p style={{ margin: '0 0 10px', fontSize: 12, fontWeight: 600, color: '#7d8fb3', letterSpacing: '0.05em' }}>
+            Scoring Weights (must sum to 1.0)
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+            <FormRow label="Keyword">
+              <input value={form.keyword_weight}  onChange={e => handleChange('keyword_weight',  e.target.value)} placeholder="0.4" />
+            </FormRow>
+            <FormRow label="Semantic">
+              <input value={form.semantic_weight} onChange={e => handleChange('semantic_weight', e.target.value)} placeholder="0.4" />
+            </FormRow>
+            <FormRow label="Bonus">
+              <input value={form.bonus_weight}    onChange={e => handleChange('bonus_weight',    e.target.value)} placeholder="0.2" />
+            </FormRow>
+          </div>
+        </div>
 
-        <input
-          value={form.semantic_weight}
-          onChange={(event) => handleChange("semantic_weight", event.target.value)}
-          placeholder="Semantic Weight"
-        />
+        <FormRow label={fieldLabel.active_sources_text}>
+          <input
+            value={form.active_sources_text}
+            onChange={e => handleChange('active_sources_text', e.target.value)}
+            placeholder="sam_gov, sbir, nato"
+          />
+        </FormRow>
 
-        <input
-          value={form.bonus_weight}
-          onChange={(event) => handleChange("bonus_weight", event.target.value)}
-          placeholder="Bonus Weight"
-        />
+        <FormRow label={fieldLabel.scan_frequency_hours}>
+          <input
+            value={form.scan_frequency_hours}
+            onChange={e => handleChange('scan_frequency_hours', e.target.value)}
+            placeholder="24"
+          />
+        </FormRow>
 
-        <input
-          value={form.active_sources_text}
-          onChange={(event) => handleChange("active_sources_text", event.target.value)}
-          placeholder="Active Sources comma separated"
-        />
-
-        <input
-          value={form.scan_frequency_hours}
-          onChange={(event) => handleChange("scan_frequency_hours", event.target.value)}
-          placeholder="Scan Frequency Hours"
-        />
-
-        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-          <button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save Settings"}
-          </button>
-
-          <button onClick={handleRunPipeline} disabled={running}>
-            {running ? "Running..." : "Run Full Pipeline"}
-          </button>
+        {/* Actions */}
+        <div style={{ display: 'flex', gap: 10, paddingTop: 4, flexWrap: 'wrap' }}>
+          <Btn variant="primary" loading={saving} disabled={saving} onClick={handleSave} style={{ flex: 1, justifyContent: 'center' }}>
+            {saving ? 'Saving…' : '💾 Save Settings'}
+          </Btn>
+          <Btn variant="amber" loading={running} disabled={running} onClick={handleRunPipeline}>
+            {running ? 'Running…' : '⚡ Run Pipeline'}
+          </Btn>
         </div>
       </div>
     </MainLayout>
