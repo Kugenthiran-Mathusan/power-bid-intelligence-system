@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     mongodb_url: str = ""
     mongodb_db_name: str = "dfm_power_bid_db"
 
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     semantic_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     match_threshold: float = 0.60
